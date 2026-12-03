@@ -1,4 +1,4 @@
-# AI-Use Disclosure (draft)
+# AI-Use Disclosure
 
 ## Tools used
 Claude Code (Claude models) for coding and documentation help in this revision. Replit and its AI assistant for building and hosting the original prototype. OpenAI models through Replit AI Integrations inside the product.
@@ -26,3 +26,6 @@ A user test of the first version said choosing a category, store and budget in s
 Testing on my own devices showed a bug I introduced: I gave the speech-to-text model an example sentence as a hint, and on a laptop microphone it sometimes copied that sentence or returned "running socks" instead of what I said. I removed the hint. I only found this because I tested with real speech on a second device, which is a check AI-generated code does not do for you.
 
 A second bug showed up when I repeated the cold-medicine test: the model's record of the item was empty while its replies carried on as if it knew the item, so the assistant restarted at the end. I would not have found it from the code or from one test. I fixed it by making the server keep the item and ask the budget and store questions itself, and I still need to retest it.
+
+## Update for the final submission
+Claude Code (Claude models) also helped me draft the final PRD (`prd-final.md`) and the implementation and ethics write-up (`implementation-ethics.md`) from my existing documents, and drafted the README links. I reviewed and edited both documents for accuracy against the checkpoint prototype. No code was changed for the final submission. Any AI help on the elevator pitch and slide is not covered here.

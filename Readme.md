@@ -60,14 +60,17 @@ These are the original tests of the first version, which used a form. The tests 
 2. Real purchasing is disabled in this version, so the app only records requests and places no orders. The purchasing agent itself is a future step, and the dashboard labels its rankings "Requested purchases", not items bought.
 3. Card setup works only in Stripe test mode and only when a test key is configured. Without a key, the card step is disabled with an explanation, so the card step cannot be shown on a deployment that lacks one.
 
-## Revision (Project Prototype Revision)
+## Final submission documents
 
-- [Revision documentation](revision.md): priority improvements, response to peer feedback, tests, before and after, risk response and next priorities.
-- [AI-use disclosure (draft)](ai-use-disclosure.md)
+- [Final PRD](prd-final.md): problem, user journey, feature status, AI role, implementation, evidence and limitations.
+- [Implementation and ethics write-up](implementation-ethics.md)
+- Submitted prototype: the checkpoint version, unchanged, at https://campus-cart-pilot.replit.app (see "Try it" and "How to log in" above). Code is in `artifacts/` and `lib/`.
+- [Revision documentation](revision.md): priority improvements, response to peer feedback, test table, before and after, risk response and next priorities.
+- [AI-use disclosure](ai-use-disclosure.md), with a short update for the final write-up.
 
 ## Demo Video
 
-[Watch the draft demo on Google Drive](https://drive.google.com/file/d/1pcAK1I85Vy_KT-uC1hneM97KNGueZ71A/view?usp=sharing). Viewing access is shared with Emelia Hughes and Samuel Huang.
+[Watch the demo on Google Drive](https://drive.google.com/file/d/1pcAK1I85Vy_KT-uC1hneM97KNGueZ71A/view?usp=sharing). Viewing access is shared with Emelia Hughes and Samuel Huang.
 
 ## Secrets
 
