@@ -62,7 +62,6 @@ function RequestExperience() {
   const busy = useRef(false);
   const naturalVoiceDown = useRef(false);
   const naturalVoiceWorked = useRef(false);
-  const chosenBrowserVoice = useRef<SpeechSynthesisVoice | null>(null);
   const submitRef = useRef<() => void>(() => undefined);
   const draftRef = useRef<RequestDraft>(emptyDraft);
   const readAloudRef = useRef(false);
@@ -178,21 +177,19 @@ function RequestExperience() {
     const browserVoice = () => {
       if (token !== speakToken.current) return;
       if (!canSpeak) { setVoiceNote('This browser can’t speak out loud. Use the text below or try Safari or Chrome.'); finish(); return; }
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      // Pick the device voice once and keep it, so the assistant never changes voice mid-conversation.
-      if (!chosenBrowserVoice.current) {
-        const voices = window.speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('en'));
-        const preferred = [/premium|enhanced|natural|neural/i, /samantha|ava|allison|zoe|aria|jenny|google us english|google uk english female/i];
-        chosenBrowserVoice.current = preferred.map(pattern => voices.find(v => pattern.test(v.name))).find(Boolean) ?? voices.find(v => v.lang === 'en-US' && v.localService === false) ?? voices.find(v => v.lang === 'en-US') ?? null;
-      }
-      if (chosenBrowserVoice.current) utterance.voice = chosenBrowserVoice.current;
-      utterance.rate = 1.03;
-      utterance.onend = finish;
-      utterance.onerror = finish;
-      window.speechSynthesis.speak(utterance);
-      // Some phones never fire the end event, so do not wait forever.
-      window.setTimeout(finish, 5000 + text.length * 110);
+      void pickDeviceVoice().then(voice => {
+        if (token !== speakToken.current) return;
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        if (voice) utterance.voice = voice;
+        utterance.rate = 1;
+        utterance.pitch = 1;
+        utterance.onend = finish;
+        utterance.onerror = finish;
+        window.speechSynthesis.speak(utterance);
+        // Some phones never fire the end event, so do not wait forever.
+        window.setTimeout(finish, 5000 + text.length * 110);
+      });
     };
     // One voice per conversation: if the natural voice has already spoken, a later hiccup never swaps in the device voice.
     const fallBack = () => { if (naturalVoiceWorked.current) { setSpeaking(false); finish(); } else browserVoice(); };
@@ -243,10 +240,7 @@ function RequestExperience() {
     readAloudRef.current = true;
     setReadAloud(true);
     setVoiceNote('');
-    // Ask the server to prepare the questions that never change, so they play with no wait.
-    if (!naturalVoiceDown.current) ['Okay, what should I change?', 'Do you have a store in mind? You can say no preference.', 'What would you like me to get?'].forEach(text => {
-      fetch('/api/campus-cart/requests/speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), credentials: 'same-origin' }).catch(() => undefined);
-    });
+    void pickDeviceVoice();
     speak(chatRef.current.length ? 'I’m listening.' : 'Hi! What would you like me to get?', true);
   };
   const stopVoiceMode = () => {
@@ -585,6 +579,31 @@ function RequestExperience() {
       </VerifiedEmailGate>
     </div>
   </div>;
+}
+
+// The device voice is chosen once, deterministically, and remembered. Phones and laptops load their voice list a moment
+// after the page opens, and speaking before it loads uses a random default voice, which is why the voice used to change.
+const voicePreference = [/ava.*(premium|enhanced)/i, /zoe.*(premium|enhanced)/i, /samantha/i, /ava\b/i, /allison/i, /aria/i, /jenny/i, /google us english/i, /natural/i, /karen|tessa|moira/i];
+let devicePick: Promise<SpeechSynthesisVoice | null> | null = null;
+function pickDeviceVoice(): Promise<SpeechSynthesisVoice | null> {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return Promise.resolve(null);
+  devicePick ??= new Promise(resolve => {
+    const choose = () => {
+      const voices = window.speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('en'));
+      if (!voices.length) return null;
+      const saved = window.localStorage.getItem('campus-cart-voice');
+      const best = voices.find(v => v.name === saved) ?? voicePreference.map(pattern => voices.find(v => pattern.test(v.name))).find(Boolean)
+        ?? [...voices].sort((a, b) => a.name.localeCompare(b.name)).find(v => v.lang === 'en-US') ?? voices[0];
+      window.localStorage.setItem('campus-cart-voice', best.name);
+      return best;
+    };
+    const now = choose();
+    if (now) { resolve(now); return; }
+    const done = () => { window.speechSynthesis.removeEventListener('voiceschanged', done); resolve(choose()); };
+    window.speechSynthesis.addEventListener('voiceschanged', done);
+    window.setTimeout(done, 2000);
+  });
+  return devicePick;
 }
 
 export default function RequestPage() {

@@ -230,7 +230,7 @@ const voiceClients = (): { source: "own" | "integration"; client: OpenAI }[] => 
 // The assistant always uses one voice. "marin" is the most natural OpenAI voice and is steerable with instructions
 // (gpt-4o-mini-tts only). Older models cannot play it, so they get the closest warm voice instead. A plan is chosen
 // once and then kept, so every reply in every conversation comes from the same model and voice.
-const voiceInstructions = "You are a warm, calm, friendly young woman helping a college student with an errand. Speak naturally and conversationally, at an easy, steady pace, with gentle expression. Never sound robotic or like a call center. Always use this same voice and tone.";
+const voiceInstructions = "Warm, calm, friendly young woman. Natural, brisk and steady pace. Never robotic. Same voice and tone every time.";
 const voiceFor = (model: string) => process.env.AI_TTS_VOICE || (model === "gpt-4o-mini-tts" ? "marin" : model === "tts-1" ? "nova" : "coral");
 // Repeated phrases (the budget and store questions never change) are served from memory, which removes the wait.
 // The cache is keyed by model and voice, so audio from a different voice is never mixed in.
@@ -272,46 +272,49 @@ async function synthesize(plan: VoicePlan, text: string): Promise<Buffer> {
   return mp3;
 }
 
+// Finds the one speech model this deployment can use. Only one search runs at a time, and a failed search is
+// remembered for ten minutes, so slow failing attempts never pile up and make every reply wait.
+let searching: Promise<VoicePlan | null> | null = null;
+async function findVoicePlan(text: string, log: Request["log"]): Promise<VoicePlan | null> {
+  const preferred = process.env.AI_TTS_MODEL || "gpt-4o-mini-tts";
+  voiceFailures = [];
+  for (const { source } of voiceClients()) {
+    for (const model of [preferred, "tts-1"]) {
+      const plan: VoicePlan = { source, model, kind: "speech", voice: voiceFor(model) };
+      try {
+        await synthesize(plan, text);
+        log.info({ plan }, "Voice model selected");
+        return plan;
+      } catch (error) {
+        voiceFailures.push(`${plan.source}/${plan.model}: ${error instanceof Error ? error.message.slice(0, 120) : "failed"}`);
+        log.warn({ err: error, plan }, "Voice model failed; trying the next one");
+      }
+    }
+  }
+  return null;
+}
+
 router.post("/campus-cart/requests/speech", async (req, res): Promise<void> => {
   if (!await participant(req)) { res.status(401).json({ error: "Participant profile required" }); return; }
   const text = typeof req.body?.text === "string" ? req.body.text.trim().slice(0, 400) : "";
   if (!voiceClients().length) { res.status(503).json({ error: "Spoken replies unavailable", detail: "no voice service configured" }); return; }
   if (!text) { res.status(400).json({ error: "Nothing to say" }); return; }
-  if (Date.now() < voiceDownUntil) { res.status(503).json({ error: "Spoken replies unavailable", detail: voiceFailures[0] ?? "no voice model available" }); return; }
+  if (!voicePlan && Date.now() < voiceDownUntil) { res.status(503).json({ error: "Spoken replies unavailable", detail: voiceFailures[0] ?? "no voice model available" }); return; }
   try {
-    if (voicePlan) {
-      // Retry the same model once before searching for another, so a hiccup does not change the voice mid-conversation.
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try { res.type("audio/mpeg").send(await synthesize(voicePlan, text)); return; }
-        catch (error) { req.log.warn({ err: error, plan: voicePlan, attempt }, "Chosen voice model failed"); }
-      }
-      // Keep the chosen voice and ask the client to stay quiet this turn rather than switch to a different voice.
-      res.status(503).json({ error: "Spoken reply unavailable", detail: "voice busy; try again" });
-      return;
-    }
-    const preferred = process.env.AI_TTS_MODEL || "gpt-4o-mini-tts";
-    const candidates: VoicePlan[] = [];
-    for (const { source } of voiceClients()) {
-      for (const [model, kind] of [[preferred, "speech"], ["tts-1", "speech"], ["gpt-audio-mini", "chat"], ["gpt-audio", "chat"]] as const) {
-        candidates.push({ source, model, kind, voice: voiceFor(model) });
+    if (!voicePlan) {
+      searching ??= findVoicePlan(text, req.log).finally(() => { searching = null; });
+      voicePlan = await searching;
+      if (!voicePlan) {
+        voiceDownUntil = Date.now() + 10 * 60 * 1000;
+        res.status(502).json({ error: "Could not create spoken reply", detail: voiceFailures[0] ?? "no voice model available" }); return;
       }
     }
-    voiceFailures = [];
-    for (const plan of candidates) {
-      try {
-        const mp3 = await synthesize(plan, text);
-        voicePlan = plan;
-        req.log.info({ plan }, "Voice model selected");
-        res.type("audio/mpeg").send(mp3);
-        return;
-      } catch (error) {
-        const message = error instanceof Error ? error.message.slice(0, 120) : "failed";
-        voiceFailures.push(`${plan.source}/${plan.model}: ${message}`);
-        req.log.warn({ err: error, plan }, "Voice model failed; trying the next one");
-      }
+    // The same model and voice for every reply. One retry for a hiccup, never a different voice.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try { res.type("audio/mpeg").send(await synthesize(voicePlan, text)); return; }
+      catch (error) { req.log.warn({ err: error, plan: voicePlan, attempt }, "Chosen voice model failed"); }
     }
-    voiceDownUntil = Date.now() + 10 * 60 * 1000;
-    res.status(502).json({ error: "Could not create spoken reply", detail: voiceFailures[0] ?? "no voice model available" });
+    res.status(503).json({ error: "Spoken reply unavailable", detail: "voice busy; try again" });
   } catch (error) {
     req.log.error({ err: error }, "Speech synthesis failed");
     res.status(502).json({ error: "Could not create spoken reply" });
