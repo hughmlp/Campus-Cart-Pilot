@@ -62,6 +62,8 @@ function RequestExperience() {
   const awaitingConfirm = useRef(false);
   const busy = useRef(false);
   const naturalVoiceDown = useRef(false);
+  const naturalVoiceWorked = useRef(false);
+  const chosenBrowserVoice = useRef<SpeechSynthesisVoice | null>(null);
   const submitRef = useRef<() => void>(() => undefined);
   const draftRef = useRef<RequestDraft>(emptyDraft);
   const readAloudRef = useRef(false);
@@ -173,18 +175,21 @@ function RequestExperience() {
       if (finished || token !== speakToken.current) return;
       finished = true;
       setSpeaking(false);
-      // A short pause so the microphone does not pick up the end of the assistant's own voice.
-      if (listenAfter && readAloudRef.current) window.setTimeout(() => { if (voiceStateRef.current === 'idle' && readAloudRef.current && token === speakToken.current) toggleVoiceRef.current(); }, 450);
+      // A very short pause so the microphone does not pick up the tail of the assistant's own voice.
+      if (listenAfter && readAloudRef.current) window.setTimeout(() => { if (voiceStateRef.current === 'idle' && readAloudRef.current && token === speakToken.current) toggleVoiceRef.current(); }, 150);
     };
     const browserVoice = () => {
       if (token !== speakToken.current) return;
       if (!canSpeak) { setVoiceNote('This browser can’t speak out loud. Use the text below or try Safari or Chrome.'); finish(); return; }
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
-      const voices = window.speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('en'));
-      const preferred = [/premium|enhanced|natural|neural/i, /samantha|ava|allison|zoe|aria|jenny|google us english|google uk english female/i];
-      const best = preferred.map(pattern => voices.find(v => pattern.test(v.name))).find(Boolean) ?? voices.find(v => v.lang === 'en-US' && v.localService === false) ?? voices.find(v => v.lang === 'en-US');
-      if (best) utterance.voice = best;
+      // Pick the device voice once and keep it, so the assistant never changes voice mid-conversation.
+      if (!chosenBrowserVoice.current) {
+        const voices = window.speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('en'));
+        const preferred = [/premium|enhanced|natural|neural/i, /samantha|ava|allison|zoe|aria|jenny|google us english|google uk english female/i];
+        chosenBrowserVoice.current = preferred.map(pattern => voices.find(v => pattern.test(v.name))).find(Boolean) ?? voices.find(v => v.lang === 'en-US' && v.localService === false) ?? voices.find(v => v.lang === 'en-US') ?? null;
+      }
+      if (chosenBrowserVoice.current) utterance.voice = chosenBrowserVoice.current;
       utterance.rate = 1.03;
       utterance.onend = finish;
       utterance.onerror = finish;
@@ -192,16 +197,20 @@ function RequestExperience() {
       // Some phones never fire the end event, so do not wait forever.
       window.setTimeout(finish, 5000 + text.length * 110);
     };
+    // One voice per conversation: if the natural voice has already spoken, a later hiccup never swaps in the device voice.
+    const fallBack = () => { if (naturalVoiceWorked.current) { setSpeaking(false); finish(); } else browserVoice(); };
     if (naturalVoiceDown.current) {
       return () => { if (token !== speakToken.current) return; setSpeaking(true); browserVoice(); };
     }
     try {
-      const response = await fetch('/api/campus-cart/requests/speech', {
+      const fetchSpeech = () => fetch('/api/campus-cart/requests/speech', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), credentials: 'same-origin',
       });
+      let response = await fetchSpeech();
+      if (!response.ok && naturalVoiceWorked.current) response = await fetchSpeech();
       if (!response.ok) {
         const detail: { detail?: string } | null = await response.json().catch(() => null);
-        if (response.status === 502 || response.status === 503) naturalVoiceDown.current = true;
+        if ((response.status === 502 || response.status === 503) && !naturalVoiceWorked.current) naturalVoiceDown.current = true;
         throw new Error(`error ${response.status}${detail?.detail ? `: ${detail.detail}` : ''}`);
       }
       const blob = await response.blob();
@@ -212,18 +221,18 @@ function RequestExperience() {
         setSpeaking(true);
         audio.src = URL.createObjectURL(blob);
         audio.onended = finish;
-        audio.onerror = browserVoice;
-        audio.play().then(() => setVoiceNote('')).catch(failure => {
-          setVoiceNote(`The natural voice is blocked (${failure instanceof Error ? failure.message : 'unknown'}), so I’m using your device’s voice. Check your volume and silent switch.`);
-          browserVoice();
+        audio.onerror = fallBack;
+        audio.play().then(() => { naturalVoiceWorked.current = true; setVoiceNote(''); }).catch(failure => {
+          if (!naturalVoiceWorked.current) setVoiceNote(`The natural voice is blocked (${failure instanceof Error ? failure.message : 'unknown'}), so I’m using your device’s voice. Check your volume and silent switch.`);
+          fallBack();
         });
       };
     } catch (failure) {
       return () => {
         if (token !== speakToken.current) return;
         setSpeaking(true);
-        setVoiceNote(`The natural voice isn’t available (${failure instanceof Error ? failure.message : 'unknown'}). I’ll use your device’s voice for the rest of this session.`);
-        browserVoice();
+        if (!naturalVoiceWorked.current) setVoiceNote(`The natural voice isn’t available (${failure instanceof Error ? failure.message : 'unknown'}). I’ll use your device’s voice for the rest of this session.`);
+        fallBack();
       };
     }
   };
@@ -237,6 +246,10 @@ function RequestExperience() {
     readAloudRef.current = true;
     setReadAloud(true);
     setVoiceNote('');
+    // Ask the server to prepare the questions that never change, so they play with no wait.
+    if (!naturalVoiceDown.current) ['Okay, what should I change?', 'Do you have a store in mind? You can say no preference.', 'What would you like me to get?'].forEach(text => {
+      fetch('/api/campus-cart/requests/speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), credentials: 'same-origin' }).catch(() => undefined);
+    });
     speak(chatRef.current.length ? 'I’m listening.' : 'Hi! What would you like me to get?', true);
   };
   const stopVoiceMode = () => {
@@ -314,7 +327,9 @@ function RequestExperience() {
     setError('');
     const session = ++recordingSession.current;
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      // In voice mode the microphone stays open between turns, so the start of an answer is never clipped by a slow mic start.
+      const reusable = readAloudRef.current && stream.current && stream.current.getAudioTracks().some(track => track.readyState === 'live') ? stream.current : null;
+      const media = reusable ?? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       if (session !== recordingSession.current) { media.getTracks().forEach(track => track.stop()); return; }
       stream.current = media;
       const mimeType = ['audio/webm', 'audio/mp4', 'audio/ogg'].find(type => MediaRecorder.isTypeSupported(type));
@@ -330,7 +345,7 @@ function RequestExperience() {
         setError('Recording stopped unexpectedly. You can type your request instead.');
       };
       instance.onstop = async () => {
-        stopTracks();
+        if (readAloudRef.current) stopMonitor(); else stopTracks();
         recorder.current = null;
         if (session !== recordingSession.current) return;
         const audio = new Blob(chunks, { type: mimeType });
@@ -378,14 +393,18 @@ function RequestExperience() {
         const samples = new Uint8Array(analyser.fftSize);
         let heardSpeech = false, quietSince = Date.now();
         const startedAt = Date.now();
+        // Measure the room's background noise for the first moments, so quiet voices still count as speech.
+        let floor = 0.012, calibrating = true;
         const timer = window.setInterval(() => {
           analyser.getByteTimeDomainData(samples);
           const rms = Math.sqrt(samples.reduce((sum, value) => sum + ((value - 128) / 128) ** 2, 0) / samples.length);
           setLevel(Math.min(1, rms * 6));
           setSeconds(Math.floor((Date.now() - startedAt) / 1000));
-          if (rms > 0.03) { heardSpeech = true; quietSince = Date.now(); }
-          if (!heardSpeech && Date.now() - startedAt > 8000) { cancelVoice(); setError('I didn’t hear anything. Tap the microphone to try again, or type it instead.'); return; }
-          if ((heardSpeech && Date.now() - quietSince > 1800) || Date.now() - startedAt > 45000) { stopNow(); }
+          if (calibrating && Date.now() - startedAt < 300) floor = Math.min(0.016, Math.max(0.005, rms));
+          else calibrating = false;
+          if (rms > Math.max(0.018, floor * 2.5)) { heardSpeech = true; quietSince = Date.now(); }
+          if (!heardSpeech && Date.now() - startedAt > 10000) { cancelVoice(); setError('I didn’t hear anything. Tap the microphone to try again, or type it instead.'); return; }
+          if ((heardSpeech && Date.now() - quietSince > 1100) || Date.now() - startedAt > 45000) { stopNow(); }
         }, 100);
         monitor.current = { timer, context };
       } catch { /* silence detection is optional; the person can still tap to stop */ }

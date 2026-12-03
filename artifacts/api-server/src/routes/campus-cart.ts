@@ -236,10 +236,19 @@ const voiceClients = (): { source: "own" | "integration"; client: OpenAI }[] => 
   return clients;
 };
 
+// One fixed voice for every reply, so the assistant sounds like the same person all conversation.
+const ttsVoice = () => (process.env.AI_TTS_VOICE || "alloy") as "alloy";
+// Repeated phrases (the budget and store questions never change) are served from memory, which removes the wait.
+const speechCache = new Map<string, Buffer>();
+const rememberSpeech = (key: string, mp3: Buffer) => {
+  speechCache.set(key, mp3);
+  if (speechCache.size > 150) speechCache.delete(speechCache.keys().next().value as string);
+};
+
 async function synthesize(plan: VoicePlan, text: string): Promise<Buffer> {
   const entry = voiceClients().find((c) => c.source === plan.source);
   if (!entry) throw new Error("Voice client unavailable");
-  const voice = (process.env.AI_TTS_VOICE || "alloy") as "alloy";
+  const voice = ttsVoice();
   if (plan.kind === "speech") {
     const audio = await entry.client.audio.speech.create({
       model: plan.model, voice, input: text, response_format: "mp3",
@@ -268,9 +277,18 @@ router.post("/campus-cart/requests/speech", async (req, res): Promise<void> => {
   if (!text) { res.status(400).json({ error: "Nothing to say" }); return; }
   if (Date.now() < voiceDownUntil) { res.status(503).json({ error: "Spoken replies unavailable", detail: voiceFailures[0] ?? "no voice model available" }); return; }
   try {
+    const cached = speechCache.get(`${ttsVoice()}|${text}`);
+    if (cached) { res.type("audio/mpeg").send(cached); return; }
     if (voicePlan) {
-      try { res.type("audio/mpeg").send(await synthesize(voicePlan, text)); return; }
-      catch (error) { req.log.warn({ err: error, plan: voicePlan }, "Remembered voice model failed; searching again"); voicePlan = null; }
+      // Retry the same model once before searching for another, so a hiccup does not change the voice mid-conversation.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const mp3 = await synthesize(voicePlan, text);
+          rememberSpeech(`${ttsVoice()}|${text}`, mp3);
+          res.type("audio/mpeg").send(mp3); return;
+        } catch (error) { req.log.warn({ err: error, plan: voicePlan, attempt }, "Remembered voice model failed"); }
+      }
+      voicePlan = null;
     }
     const preferred = process.env.AI_TTS_MODEL || "gpt-4o-mini-tts";
     const candidates: VoicePlan[] = [];
@@ -285,6 +303,7 @@ router.post("/campus-cart/requests/speech", async (req, res): Promise<void> => {
       try {
         const mp3 = await synthesize(plan, text);
         voicePlan = plan;
+        rememberSpeech(`${ttsVoice()}|${text}`, mp3);
         req.log.info({ plan }, "Voice model selected");
         res.type("audio/mpeg").send(mp3);
         return;
