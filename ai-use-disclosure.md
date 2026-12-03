@@ -28,4 +28,10 @@ Testing on my own devices showed a bug I introduced: I gave the speech-to-text m
 A second bug showed up when I repeated the cold-medicine test: the model's record of the item was empty while its replies carried on as if it knew the item, so the assistant restarted at the end. I would not have found it from the code or from one test. I fixed it by making the server keep the item and ask the budget and store questions itself, and I still need to retest it.
 
 ## Update for the final submission
-Claude Code (Claude models) also helped me draft the final PRD (`prd-final.md`) and the implementation and ethics write-up (`implementation-ethics.md`) from my existing documents, and drafted the README links. I reviewed and edited both documents for accuracy against the checkpoint prototype. No code was changed for the final submission. Any AI help on the elevator pitch and slide is not covered here.
+Claude Code (Claude models) helped with the final submission in these ways.
+
+- **Documents.** It drafted the final PRD (`prd-final.md`) and the implementation and ethics write-up (`implementation-ethics.md`) from my existing documents, test results and my own messages, and drafted the README links and sample-input table. I reviewed and edited them for accuracy.
+- **Code changes after the checkpoint.** It wrote and I reviewed: removal of the invite code in favor of Google sign-in with an nd.edu email, smoother voice capture (microphone kept open, noise-adaptive silence detection, shorter pauses), a fixed assistant voice, and a founder view with clearly labeled invented sample data on the research dashboard. These were tested only by the typecheck and by my own use, and the checkpoint test tables were not rerun on them.
+- **Presentation.** It designed the one slide (HTML rendered to an image), and drafted the one-minute pitch script and a demo video script.
+
+**Human judgment.** I decided what to keep and what to remove (for example, dropping the invite code and the Apple Pay badge on the slide), noticed from listening that the assistant's voice changed between replies, and set the wording of the slide and the pitch. The explanation I have for why the voice changed is a best guess and has not been confirmed.

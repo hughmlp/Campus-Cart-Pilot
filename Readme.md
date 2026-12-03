@@ -29,6 +29,20 @@ Only nd.edu addresses are accepted, so a personal Gmail account will sign in but
 
 The researcher dashboard at `/research` is not open to every tester. It shows only for email addresses listed in the app's researcher settings (`CAMPUS_CART_RESEARCHER_EMAILS`). If a reviewer needs to see the dashboard, send me their nd.edu email and I will add it.
 
+## Sample inputs to try
+
+All of these are made-up requests. Do not enter personal information.
+
+| Say or type | What to expect |
+| --- | --- |
+| "A pair of running socks under $20" | Item and budget fill in with no retyping. It asks only for a store, and you can say "no preference". |
+| "Running socks from Under Armour, twenty dollars" | Item, store and budget all captured with no follow-up questions. |
+| "Something for a cold" | It asks what specifically you want, may choose something like cold medicine, then asks for budget and store. |
+| "Tennis racket, Dick's Sporting Goods, $100" | Recorded, with the message that the store is not supported yet (checked in the first version of the app, not retested since). |
+| Send with nothing typed | A message asks you to describe what you need, and nothing is recorded. |
+
+No order is placed and no one is charged for any of these.
+
 ## AI role and what is working
 
 The future AI system is a purchasing agent that discovers a merchant, uses its website and pays for what the user asked. That part is not built, and real purchasing is switched off on purpose.
@@ -75,6 +89,17 @@ These changes were made after the checkpoint tests and demo video were recorded,
 - Submitted prototype: the checkpoint version, unchanged, at https://campus-cart-pilot.replit.app (see "Try it" and "How to log in" above). Code is in `artifacts/` and `lib/`.
 - [Revision documentation](revision.md): priority improvements, response to peer feedback, test table, before and after, risk response and next priorities.
 - [AI-use disclosure](ai-use-disclosure.md), with a short update for the final write-up.
+
+## Final submission documents at a glance
+
+| Component | Where |
+| --- | --- |
+| Final PRD | [prd-final.md](prd-final.md) |
+| Implementation and ethics write-up | [implementation-ethics.md](implementation-ethics.md) |
+| Prototype, code and assets | Live at https://campus-cart-pilot.replit.app. Code in `artifacts/` and `lib/` in this repository |
+| Tests, feedback response, before and after, risk response | [revision.md](revision.md) and the tables above |
+| AI-use disclosure | [ai-use-disclosure.md](ai-use-disclosure.md) |
+| Demo video | Below, on Google Drive |
 
 ## Demo Video
 
