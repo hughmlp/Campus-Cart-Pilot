@@ -4,7 +4,7 @@ Aimsigh, the startup I am building with Jack O'Connell, is building the observab
 
 ## What it does now (revised)
 
-A signed-in participant taps "Tap to order by voice" (or types) and has a short conversation with an assistant. The assistant asks only for what is missing: a specific item, a maximum total budget including taxes and fees, and an optional store. It works out the category itself. It then reads the order back, and the participant says yes (or taps Review and send) to record it. The app records the request as "Request only" and confirms that no order was placed and no payment was taken. Details of the revision, the peer feedback, the five tests and the risk response are in [revision.md](revision.md).
+A signed-in participant taps "Tap to order by voice" (or types) and has a short conversation with an assistant. The assistant asks only for what is missing: a specific item, a maximum total budget including taxes and fees, and an optional store. It works out the category itself. It then reads the order back, and the participant says yes (or taps Review and send) to record it. The app records the request as "Request only" and confirms that no order was placed and no payment was taken. After the checkpoint I also smoothed the voice flow and added a founder view to the researcher dashboard (see "After the checkpoint" below). Details of the revision, the peer feedback, the five tests and the risk response are in [revision.md](revision.md).
 
 ## What the first working slice did
 
@@ -53,6 +53,14 @@ These are the original tests of the first version, which used a form. The tests 
 | Typical case | Item: running socks, category: clothing, merchant: sports retailer, budget $30, then card setup with Stripe test card 4242 4242 4242 4242 | The request was recorded as "Request only" with no order placed. Stripe test-mode card setup completed and the app showed "Test-mode card connected" with a Disconnect option. No purchase or charge took place. | Pass |
 | Challenge case | Item: something for a cold, category chosen, no merchant, budget $15 | The app accepted the vague item as typed and recorded it. It did not ask for a more specific item and did not add a merchant or product on its own. | Partial |
 | Invalid or empty case | (a) Item left empty, then tapped Review request. (b) Item: tennis racket, category: sports, merchant: Dick's Sporting Goods, budget $100 | (a) The app showed "Add an item, category, and a valid maximum total budget." and did not move to the review screen, so no request was recorded. (b) After Review request and Submit request, the app showed "We can't purchase from this merchant yet. Your request has been recorded." | Pass |
+
+## After the checkpoint
+
+These changes were made after the checkpoint tests and demo video were recorded, so the test tables in this README and in [revision.md](revision.md) describe the earlier behavior and have **not** been rerun on them.
+
+- **Voice capture:** the microphone stays open between turns so the start of an answer is not clipped, silence detection adapts to background noise, the pause after you stop talking is about 1.1 seconds (was 1.8), and the gap before listening starts is 0.15 seconds (was 0.45).
+- **One voice:** the assistant keeps a single voice for the whole conversation. If the natural voice has spoken once, a later failure retries and then stays silent with the text on screen instead of switching to the device voice. Repeated phrases are cached on the server, so the store question plays with no wait.
+- **Founder view on the dashboard (`/research`):** most requested items with typical budgets, total requested spend, the share of people who named no store, "Retailers to target first" (stores people name that the pilot cannot buy from yet), and a store table. It is computed from real pilot records. "Preview with sample data" swaps in 48 **invented** people, clearly labeled and never stored, to show what a full pilot would look like. The sample is illustrative only and is not evidence of real demand.
 
 ## Known limitations
 

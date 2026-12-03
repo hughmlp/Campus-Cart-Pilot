@@ -1,6 +1,6 @@
 # Campus Cart: Final Product Requirements Document
 
-Submitted prototype: https://campus-cart-pilot.replit.app (invite code and sign-in steps are in the [README](Readme.md)). This document describes the prototype exactly as submitted at the checkpoint. It adds no new features.
+Submitted prototype: https://campus-cart-pilot.replit.app (invite code and sign-in steps are in the [README](Readme.md)). This document describes the checkpoint prototype plus two small changes made afterward (smoother voice capture and a founder view on the dashboard), which are marked "after checkpoint" below. The checkpoint tests and demo video predate those changes.
 
 ## 1. Problem and primary user
 
@@ -33,6 +33,9 @@ Submitted prototype: https://campus-cart-pilot.replit.app (invite code and sign-
 | Saving the user's original sentence (shown on review, confirmation, dashboard and CSV) | Functional |
 | Card setup (Stripe, test mode only) | Functional in test mode, needs a test key on the deployment |
 | Researcher dashboard and CSV export | Functional, limited to allow-listed emails |
+| Smoother voice: mic kept open between turns, noise-adaptive silence detection, shorter pauses, cached repeated phrases, one consistent voice per conversation | Functional, **after checkpoint**, not yet retested by ear or with other users |
+| Founder view on the dashboard (top items, requested spend, retailers to target first, store table) | Functional on real records, **after checkpoint** |
+| "Preview with sample data" (48 invented participants, labeled, never stored) | Simulated, **after checkpoint**. Shows the shape of a full pilot, not real demand |
 | Purchasing agent that finds a merchant, checks out and pays | **Not built, disabled by design** |
 | Showing the user what the speech model heard so they can correct it | Planned |
 | Offering two or three specific options when the user says "you tell me" | Planned |
