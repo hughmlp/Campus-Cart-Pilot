@@ -75,6 +75,8 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  # Keep the code-generation toolchain off the vulnerable cross-spawn release.
+  cross-spawn: '7.1.0'
   # Security floors for transitive dependencies whose parents still allow/pin
   # affected releases. Keep these until all parent constraints require fixes.
   proxy-addr: '2.0.8'
