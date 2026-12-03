@@ -1,6 +1,6 @@
 # Campus Cart: Final Product Requirements Document
 
-Submitted prototype: https://campus-cart-pilot.replit.app (invite code and sign-in steps are in the [README](Readme.md)). This document describes the checkpoint prototype plus two small changes made afterward (smoother voice capture and a founder view on the dashboard), which are marked "after checkpoint" below. The checkpoint tests and demo video predate those changes.
+Submitted prototype: https://campus-cart-pilot.replit.app (sign-in steps are in the [README](Readme.md)). This document describes the checkpoint prototype plus three small changes made afterward (Google sign-in with no invite code, smoother voice capture, and a founder view on the dashboard), which are marked "after checkpoint" below. The checkpoint tests and demo video predate those changes.
 
 ## 1. Problem and primary user
 
@@ -12,7 +12,7 @@ Submitted prototype: https://campus-cart-pilot.replit.app (invite code and sign-
 
 ## 2. Central user journey
 
-1. The participant opens the link on a phone and signs in with an nd.edu email and a one-time code. On first sign-in they pick a role (student, staff and so on) and enter a pilot invite code.
+1. The participant opens the link on a phone and signs in with Google using their nd.edu email (the checkpoint version used an email code plus an invite code). On first sign-in they pick a role (student, staff and so on).
 2. They tap "Tap to order by voice" (or type) and say something like "a pair of running socks under $20".
 3. The assistant asks only for what is missing, one question at a time: a specific item if the request is very general, then a maximum total budget including taxes and fees, then an optional store. It infers the category and never asks for it.
 4. The assistant reads the order back. The participant says "yes" (or taps Review and send) to record it, or "no" to change something. Suggested fields are tagged "Suggested", can be edited, and can be rejected with "Reject suggestions and start blank".
@@ -24,7 +24,7 @@ Submitted prototype: https://campus-cart-pilot.replit.app (invite code and sign-
 
 | Feature | Status |
 | --- | --- |
-| Sign-in with nd.edu email code, role, invite code | Functional |
+| Sign-in with Google and an nd.edu email, then role | Functional, invite code removed **after checkpoint**. Needs Google enabled in the Clerk dashboard |
 | Conversational request (typed) with item, budget and store collection, category inference | Functional, uses a live language model |
 | Voice ordering: speech-to-text, spoken questions, spoken read-back and "yes" | Functional. Spoken replies use the device's built-in voice in my tests, which sounds robotic |
 | Fallback when no model is configured or a call fails | Functional, rule-based text matching, labeled in the interface as not AI |
@@ -73,7 +73,7 @@ Researcher dashboard and CSV export (allow-listed emails)
 Sign-in: Clerk (nd.edu email one-time code)
 ```
 
-Everything shown to a participant is live software, not a mock-up. The only simulated piece is the purchase itself. No agent buys anything, and the card step uses Stripe's test mode, so no real card is charged. There are no manual steps in the participant flow. Invite codes and the researcher allow-list are configured by me by hand.
+Everything shown to a participant is live software, not a mock-up. The only simulated piece is the purchase itself. No agent buys anything, and the card step uses Stripe's test mode, so no real card is charged. There are no manual steps in the participant flow. The researcher allow-list is configured by me by hand.
 
 ## 6. Evidence and decisions
 
@@ -96,7 +96,7 @@ Full detail is in [revision.md](revision.md): the [test table and before-and-aft
 - Speech recognition can mishear short answers and brand names.
 - Spoken replies sound robotic on the built-in device voice.
 - The user can still say "yes" without listening to the read-back, and odd or inappropriate requests are not flagged.
-- Access is limited to nd.edu addresses and an invite code. Session length is set in the Clerk dashboard and was not changed.
+- Access is limited to verified nd.edu addresses. With the invite code gone, anyone with an nd.edu account can join. Session length is set in the Clerk dashboard and was not changed.
 - Card setup does not work on a deployment without a Stripe test key.
 
 **Most valuable next step.** Show the participant what was heard and let them correct it before it is used, then retest the three fixes (lost item, store name, speech model) and ask three or four classmates to place an order by voice while I watch where they get stuck. That tests the claim the project depends on, that conversation beats a form, with people other than me.

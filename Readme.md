@@ -8,25 +8,24 @@ A signed-in participant taps "Tap to order by voice" (or types) and has a short 
 
 ## What the first working slice did
 
-A user signs in with an nd.edu email and an invite code, then fills in a short form with the item they need, a category, an optional preferred merchant and a maximum total budget including taxes and fees. The user taps Review request to check the details, then Submit request. The app records the request as "Request only" and confirms that no order was placed and no payment was taken. If the merchant is not on the support list, it says "We can't purchase from this merchant yet. Your request has been recorded." After the request is recorded, the user can optionally connect a card through Stripe in test mode, and can disconnect it again. The card step is separate from the request, and no purchase or charge is ever made in this version.
+A user signs in with their Google account (an nd.edu email), then fills in a short form with the item they need, a category, an optional preferred merchant and a maximum total budget including taxes and fees. The user taps Review request to check the details, then Submit request. The app records the request as "Request only" and confirms that no order was placed and no payment was taken. If the merchant is not on the support list, it says "We can't purchase from this merchant yet. Your request has been recorded." After the request is recorded, the user can optionally connect a card through Stripe in test mode, and can disconnect it again. The card step is separate from the request, and no purchase or charge is ever made in this version.
 
 ## Try it
 
 - Prototype: https://campus-cart-pilot.replit.app
-- Access is invite-only. Invite code for testers and reviewers: `IRISH-PILOT`
+- Access is limited to Notre Dame. Sign in with Google using an nd.edu email. There is no invite code any more (removed after the checkpoint).
 - To test the card step, use Stripe's test card 4242 4242 4242 4242 with any future expiry and any 3-digit CVC. Do not enter a real card.
 
 ## How to log in (for reviewers)
 
-Sign-in uses an email code, so there is no password to remember. Anyone with an nd.edu email address can get in by following these steps.
+Sign-in uses Google, so there is no password to remember and no invite code. Anyone with an nd.edu email address can get in by following these steps.
 
 1. Open the prototype link above. It works best on a phone-sized screen but runs in any browser.
-2. Enter your nd.edu email address and continue. Clerk, the sign-in service, emails you a one-time verification code.
-3. Open that email, copy the code and enter it in the app. Check your spam folder if it does not arrive within a minute.
-4. On the "About you" screen, choose the role that fits you (for example student or staff) and enter the invite code `IRISH-PILOT`. The app will not save your role without a valid invite code.
-5. You land on the request conversation. Tap "Tap to order by voice" and say what you want, or type it in the box. Answer the budget and store questions, then say yes or tap Review and send. The confirmation screen then offers the optional card step. The "About you" step only appears the first time you sign in.
+2. Tap "Continue with Google" and choose the Google account that uses your nd.edu email. Clerk, the sign-in service, handles the sign-in. (An email-code option is also shown as a fallback.)
+3. On the "About you" screen, choose the role that fits you (for example student or staff). The app will not save your role without a verified nd.edu email.
+4. You land on the request conversation. Tap "Tap to order by voice" and say what you want, or type it in the box. Answer the budget and store questions, then say yes or tap Review and send. The confirmation screen then offers the optional card step. The "About you" step only appears the first time you sign in.
 
-Only nd.edu addresses are accepted, so a personal Gmail address will not work. If you do not have an nd.edu address, the test results below show what each screen does.
+Only nd.edu addresses are accepted, so a personal Gmail account will sign in but will be stopped at the role step. If you do not have an nd.edu address, the test results below show what each screen does.
 
 The researcher dashboard at `/research` is not open to every tester. It shows only for email addresses listed in the app's researcher settings (`CAMPUS_CART_RESEARCHER_EMAILS`). If a reviewer needs to see the dashboard, send me their nd.edu email and I will add it.
 
@@ -36,7 +35,7 @@ The future AI system is a purchasing agent that discovers a merchant, uses its w
 
 | Behavior | Status |
 | --- | --- |
-| Sign-in with nd.edu email code and invite code | Working |
+| Sign-in with Google using an nd.edu email (invite code removed after the checkpoint) | Working once Google is enabled in the Clerk dashboard |
 | Request form, review, recording and status screens | Working |
 | Merchant support check ("We can't purchase from this merchant yet") | Working |
 | Card setup through Stripe, test mode | Working, test mode only |
@@ -59,6 +58,7 @@ These are the original tests of the first version, which used a form. The tests 
 These changes were made after the checkpoint tests and demo video were recorded, so the test tables in this README and in [revision.md](revision.md) describe the earlier behavior and have **not** been rerun on them.
 
 - **Voice capture:** the microphone stays open between turns so the start of an answer is not clipped, silence detection adapts to background noise, the pause after you stop talking is about 1.1 seconds (was 1.8), and the gap before listening starts is 0.15 seconds (was 0.45).
+- **Sign-in:** the invite code is gone. People sign in with Google and an nd.edu email, and the server still refuses to save a role without a verified nd.edu email.
 - **One voice:** the assistant keeps a single voice for the whole conversation. If the natural voice has spoken once, a later failure retries and then stays silent with the text on screen instead of switching to the device voice. Repeated phrases are cached on the server, so the store question plays with no wait.
 - **Founder view on the dashboard (`/research`):** most requested items with typical budgets, total requested spend, the share of people who named no store, "Retailers to target first" (stores people name that the pilot cannot buy from yet), and a store table. It is computed from real pilot records. "Preview with sample data" swaps in 48 **invented** people, clearly labeled and never stored, to show what a full pilot would look like. The sample is illustrative only and is not evidence of real demand.
 
@@ -82,4 +82,4 @@ These changes were made after the checkpoint tests and demo video were recorded,
 
 ## Secrets
 
-No passwords, API keys or tokens are stored in this repository. Credentials live in environment secrets, and card setup runs only through Stripe-hosted Checkout in test mode. The invite code above is a shared pilot code that only gates access to a test-mode prototype.
+No passwords, API keys or tokens are stored in this repository. Credentials live in environment secrets, and card setup runs only through Stripe-hosted Checkout in test mode. Access is limited by a verified nd.edu email, and the app runs in test mode only.

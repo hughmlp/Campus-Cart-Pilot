@@ -1,20 +1,10 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useLocation } from 'wouter';
-import { ArrowRight, ArrowUpRight, Check, LockKeyhole, ShoppingBag } from 'lucide-react';
-import { useGetCampusCartConfig, useVerifyPilotInvite } from '@workspace/api-client-react';
+import { Link } from 'wouter';
+import { ArrowUpRight, Check, LockKeyhole, ShoppingBag } from 'lucide-react';
+import { useGetCampusCartConfig } from '@workspace/api-client-react';
 import { PilotShell, SectionLabel } from '@/components/pilot-shell';
 
 export default function Home() {
-  const [code, setCode] = useState('');
-  const [error, setError] = useState('');
-  const [, navigate] = useLocation();
-  const invite = useVerifyPilotInvite();
   const config = useGetCampusCartConfig();
-  const submit = (event: FormEvent) => {
-    event.preventDefault(); setError('');
-    if (!code.trim()) { setError('Enter your invitation code to continue.'); return; }
-    invite.mutate({ data: { inviteCode: code.trim() } }, { onSuccess: () => navigate('/sign-up'), onError: () => setError('That code could not be verified. Check the code and try again.') });
-  };
   return <PilotShell>
     <div className="mx-auto max-w-[1180px] px-5 pt-12 md:px-10 md:pt-20">
       <div className="grid items-center gap-12 lg:grid-cols-[1.06fr_.94fr] lg:gap-20">
@@ -29,15 +19,11 @@ export default function Home() {
           <div className="relative overflow-hidden rounded-[30px] border border-[#d8c9ae] bg-[#f0e6d1] p-5 shadow-[0_28px_80px_-45px_rgba(25,55,86,.5)] sm:p-8">
             <div className="absolute -right-20 -top-28 size-72 rounded-full border-[38px] border-[#e0cba6]/50"/>
             <div className="relative mb-9 flex items-center justify-between"><span className="mono text-[10px] font-bold text-[#826a48]">01 / GET STARTED</span><span className="grid size-11 place-items-center rounded-full bg-[#173657] text-[#eed6a6]"><ShoppingBag size={19}/></span></div>
-            <h2 className="display relative max-w-[330px] text-4xl sm:text-5xl">You’re invited to imagine a better errand.</h2>
-            <p className="relative mt-5 text-sm leading-relaxed text-[#625f55]">This is a private research pilot. Enter your invitation code to create an account with your verified @nd.edu email.</p>
-            <form onSubmit={submit} className="relative mt-8">
-              <label htmlFor="invite" className="label">Invitation code</label>
-              <input id="invite" data-testid="input-invite-code" className="field !bg-[#fbf8ef]" value={code} onChange={e => setCode(e.target.value)} placeholder="Enter your code" autoComplete="off" maxLength={128}/>
-              {error && <p data-testid="status-invite-error" role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
-              <button data-testid="button-verify-invite" disabled={invite.isPending} className="btn-primary lift mt-3 w-full">{invite.isPending ? 'Checking code…' : 'Continue with invitation'} <ArrowRight size={17}/></button>
-            </form>
-            <p className="relative mt-6 text-center text-xs text-[#68635a]">Already participating? <Link href="/sign-in" data-testid="link-existing-participant" className="font-bold text-primary underline underline-offset-4">Sign in</Link></p>
+            <h2 className="display relative max-w-[330px] text-4xl sm:text-5xl">Imagine a better errand.</h2>
+            <p className="relative mt-5 text-sm leading-relaxed text-[#625f55]">This is a research pilot for Notre Dame students and staff. Sign in with your Google account and your @nd.edu email, and you are in.</p>
+            <Link href="/sign-in" data-testid="button-google-signin" className="btn-primary lift relative mt-8 flex w-full items-center justify-center gap-3"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M44.5 20H24v8.5h11.8C34.7 33.9 30.1 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6-6C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4Z"/></svg> Continue with Google</Link>
+            <p className="relative mt-3 text-center text-xs text-[#68635a]">Only @nd.edu accounts can take part.</p>
+            <p className="relative mt-6 text-center text-xs text-[#68635a]">New or returning, the same button works.</p>
           </div>
         </div>
       </div>

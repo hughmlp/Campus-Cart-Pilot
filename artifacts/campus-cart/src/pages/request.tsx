@@ -4,7 +4,7 @@ import { useUser } from '@clerk/react';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronRight, CreditCard, LockKeyhole, Mic, PenLine, Send, ShieldCheck, Volume2, VolumeX, X } from 'lucide-react';
 import {
   useGetCampusCartConfig, useGetMyParticipant, useSaveMyParticipant, useCreateShoppingRequest,
-  useGetMyShoppingRequest, useRecordFunnelEvent, useSubmitParticipantFeedback, useVerifyPilotInvite,
+  useGetMyShoppingRequest, useRecordFunnelEvent, useSubmitParticipantFeedback,
   useStartCardSetup, useVerifyCardSetup, useConverseShoppingRequest, useGetMyCardStatus, useDisconnectMyCard,
   getGetMyParticipantQueryKey, getGetMyShoppingRequestQueryKey, getGetMyCardStatusQueryKey, getGetResearchDashboardQueryKey,
   type ParticipantProfileInputRole, type ShoppingRequest, type RequestSuggestion, type RequestDraft,
@@ -22,7 +22,7 @@ function VerifiedEmailGate({ children }: { children: ReactNode }) {
   const { user, isLoaded } = useUser();
   if (!isLoaded) return <LoadingPanel />;
   const email = user?.emailAddresses.find(e => e.emailAddress.toLowerCase().endsWith('@nd.edu') && e.verification?.status === 'verified')?.emailAddress;
-  if (!email) return <ErrorPanel title="A verified @nd.edu email is required." detail="This invitation-only pilot is for Notre Dame students and staff. Add and verify your @nd.edu email in your account before continuing." />;
+  if (!email) return <ErrorPanel title="A verified @nd.edu email is required." detail="This pilot is for Notre Dame students and staff. Add and verify your @nd.edu email in your account before continuing." />;
   return <><div className="mb-7 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><ShieldCheck size={16} className="text-[#a97d40]"/><span data-testid="text-verified-email">Signed in with verified {email}</span></div>{children}</>;
 }
 
@@ -33,7 +33,6 @@ function RequestExperience() {
   const saved = useGetMyShoppingRequest({ query: { queryKey: getGetMyShoppingRequestQueryKey(), enabled: Boolean(profile.data?.participantId) } });
   const card = useGetMyCardStatus({ query: { queryKey: getGetMyCardStatusQueryKey(), enabled: Boolean(profile.data?.participantId) } });
   const saveProfile = useSaveMyParticipant();
-  const verifyInvite = useVerifyPilotInvite();
   const createRequest = useCreateShoppingRequest();
   const converse = useConverseShoppingRequest();
   const record = useRecordFunnelEvent();
@@ -72,8 +71,6 @@ function RequestExperience() {
   const stageIndex = step === 0 ? 0 : step === 3 ? 2 : 1;
   const [interpretedFor, setInterpretedFor] = useState('');
   const [feedback, setFeedback] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
-  const [invitationRequired, setInvitationRequired] = useState(false);
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [error, setError] = useState('');
   const [localRequest, setLocalRequest] = useState<ShoppingRequest | null>(null);
@@ -417,17 +414,16 @@ function RequestExperience() {
   };
   toggleVoiceRef.current = () => { void toggleVoice(); };
   const nextFromRole = () => {
-    if (saveProfile.isPending || verifyInvite.isPending) return;
+    if (saveProfile.isPending) return;
     if (!role) { setError('Choose student or staff to continue.'); return; }
     setError('');
     if (isNewRequest && profile.data?.role === role) {
       setStep(1);
       return;
     }
-    saveProfile.mutate({ data: { role, ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}) } }, {
+    saveProfile.mutate({ data: { role } }, {
       onSuccess: () => { queryClient.invalidateQueries({ queryKey: getGetMyParticipantQueryKey() }); setStep(1); },
       onError: failure => {
-        if (failure.status === 403) setInvitationRequired(true);
         const data: unknown = failure.data;
         setError(data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
           ? data.error
@@ -523,7 +519,7 @@ function RequestExperience() {
   };
   if (config.isLoading || profile.isLoading || saved.isLoading) return <LoadingPanel />;
   const newParticipant = profile.isError && profile.error?.status === 401;
-  if (config.isError || (profile.isError && !newParticipant) || saved.isError) return <div className="space-y-5"><ErrorPanel title="We couldn’t open your pilot space." detail="Your invitation may have expired. Re-enter your code below, or try loading again." onRetry={() => { config.refetch(); profile.refetch(); if (profile.data) saved.refetch(); }}/><form className="rounded-[24px] border border-border bg-card p-6" onSubmit={event => { event.preventDefault(); verifyInvite.mutate({ data: { inviteCode: inviteCode.trim() } }, { onSuccess: () => { setError(''); profile.refetch(); }, onError: () => setError('That invitation code could not be verified.') }); }}><label htmlFor="invite-retry" className="label">Renew pilot access</label><div className="flex flex-col gap-3 sm:flex-row"><input id="invite-retry" data-testid="input-renew-invite" className="field" value={inviteCode} onChange={event => setInviteCode(event.target.value)} placeholder="Invitation code" maxLength={128}/><button data-testid="button-renew-invite" className="btn-primary shrink-0" disabled={!inviteCode.trim() || verifyInvite.isPending}>{verifyInvite.isPending ? 'Checking…' : 'Verify code'}</button></div>{error && <p role="alert" data-testid="status-renew-invite-error" className="mt-3 text-sm text-destructive">{error}</p>}</form></div>;
+  if (config.isError || (profile.isError && !newParticipant) || saved.isError) return <div className="space-y-5"><ErrorPanel title="We couldn’t open your pilot space." detail="Try loading again. If it keeps happening, sign out and sign back in with your @nd.edu Google account." onRetry={() => { config.refetch(); profile.refetch(); if (profile.data) saved.refetch(); }}/></div>;
   const supported = merchant.trim() && config.data?.supportedMerchants.some(m => m.toLowerCase() === merchant.trim().toLowerCase());
   return <div className="page-enter grid gap-12 lg:grid-cols-[265px_minmax(0,1fr)] lg:gap-20">
     <aside className="lg:pt-3">
@@ -562,14 +558,6 @@ function RequestExperience() {
                  {option}<span className={`grid size-6 place-items-center rounded-full border ${role === option ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}`}>{role === option && <Check size={14}/>}</span>
                </button>)}
              </div>
-             {(newParticipant || invitationRequired) && <form className="mt-7" onSubmit={event => { event.preventDefault(); if (!inviteCode.trim()) return; verifyInvite.mutate({ data: { inviteCode: inviteCode.trim() } }, { onSuccess: () => setError(''), onError: () => setError('That invitation code could not be verified.') }); }}>
-               <label htmlFor="invite-onboarding" className="label">Invitation code</label>
-               <div className="flex gap-2">
-                 <input id="invite-onboarding" data-testid="input-onboarding-invite" className="field" value={inviteCode} onChange={event => setInviteCode(event.target.value)} maxLength={128} placeholder="Enter or renew your code"/>
-                 <button type="submit" className="btn-outline shrink-0" disabled={!inviteCode.trim() || verifyInvite.isPending}>{verifyInvite.isPending ? 'Checking…' : 'Verify code'}</button>
-               </div>
-               <p className="mt-2 text-xs text-muted-foreground">Enter your invitation code, then select Continue. You don’t need to verify separately.</p>
-             </form>}
              <button data-testid="button-next-role" onClick={nextFromRole} disabled={saveProfile.isPending} className="btn-primary lift mt-9 w-full sm:w-auto">{saveProfile.isPending ? 'Saving…' : 'Continue'} <ArrowRight size={17}/></button>
            </div>}
            {step === 1 && <div className="page-enter"><SectionLabel>TELL US WHAT YOU NEED</SectionLabel><h2 className="display text-4xl sm:text-5xl">What can I get for you?</h2><p className="mt-4 text-sm leading-relaxed text-muted-foreground">Just talk or type. I’ll ask for anything I’m missing, and you’ll check everything before it’s sent.</p>

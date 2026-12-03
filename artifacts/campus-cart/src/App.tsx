@@ -32,7 +32,7 @@ const clerkAppearance = {
     logoPlacement: 'inside' as const,
     logoLinkUrl: basePath || '/',
     logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
-    socialButtonsPlacement: 'bottom' as const,
+    socialButtonsPlacement: 'top' as const,
   },
   variables: {
     colorPrimary: '#173657',
@@ -104,7 +104,7 @@ function AuthFrame({ children, heading }: { children: ReactNode; heading: string
       </div>
       <div className="flex flex-col px-5 py-6 sm:px-9 lg:px-14 lg:py-10">
         <div className="mb-10 flex justify-between gap-4 lg:justify-end"><Link href="/" data-testid="link-auth-home" className="inline-flex items-center gap-2 text-xs font-bold text-[#586778]"><ArrowLeft size={15}/> Back to pilot</Link><span className="rounded-full border border-[#cbb682] px-3 py-1 text-[10px] font-bold tracking-widest text-[#795923]">TEST MODE</span></div>
-        <div className="flex flex-1 flex-col items-center justify-center pb-16"><div className="mb-8 w-full max-w-[440px]"><span className="font-mono text-[10px] tracking-[.16em] text-[#98703b]">CAMPUS CART / PRIVATE PILOT</span><h2 className="display mt-3 text-4xl text-[#1c3047] sm:text-5xl">{heading}</h2><p className="mt-3 text-sm leading-relaxed text-[#66727a]">Use your verified @nd.edu email to participate.</p></div>{children}<p className="mt-7 max-w-[440px] text-center text-xs leading-relaxed text-[#66727a]">Independent research pilot. Not an official University of Notre Dame service. No purchase or charge will be made in this session.</p></div>
+        <div className="flex flex-1 flex-col items-center justify-center pb-16"><div className="mb-8 w-full max-w-[440px]"><span className="font-mono text-[10px] tracking-[.16em] text-[#98703b]">CAMPUS CART / PRIVATE PILOT</span><h2 className="display mt-3 text-4xl text-[#1c3047] sm:text-5xl">{heading}</h2><p className="mt-3 text-sm leading-relaxed text-[#66727a]">Continue with the Google account that uses your @nd.edu email.</p></div>{children}<p className="mt-7 max-w-[440px] text-center text-xs leading-relaxed text-[#66727a]">Independent research pilot. Not an official University of Notre Dame service. No purchase or charge will be made in this session.</p></div>
       </div>
     </div>
   </div>;

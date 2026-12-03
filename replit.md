@@ -11,7 +11,7 @@ Campus Cart is a private, independent Notre Dame student/staff research pilot th
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Runtime-managed: `DATABASE_URL`, Clerk keys
-- Shared config: `CAMPUS_CART_INVITE_CODES`, `CAMPUS_CART_SUPPORTED_MERCHANTS`
+- Shared config: `CAMPUS_CART_SUPPORTED_MERCHANTS`
 - Optional shared config: `CAMPUS_CART_RESEARCHER_EMAILS` (comma-separated exact emails)
 - Optional secret: `STRIPE_SECRET_KEY` using a Stripe test key; without it card setup is truthfully disabled
 - Voice transcription uses Replit AI Integrations for OpenAI; recordings are temporary and deleted after each transcription attempt
@@ -42,7 +42,7 @@ Campus Cart is a private, independent Notre Dame student/staff research pilot th
 
 ## Product
 
-- Invite-gated, verified `@nd.edu` participant onboarding
+- Google sign-in with a verified `@nd.edu` email for participant onboarding (no invite code)
 - Editable shopping request with item, category, optional merchant, and maximum all-in budget
 - Truthful merchant support/result status with no simulated purchase behavior
 - Optional Stripe test-mode card setup and disconnect
@@ -57,7 +57,7 @@ _Populate as you build — explicit user instructions worth remembering across s
 - Run OpenAPI codegen after every contract change.
 - Configure at least one exact researcher email before expecting `/research` access.
 - Stripe must be test mode (`sk_test_`); other keys are treated as unavailable.
-- Invite codes are non-secret pilot access controls, not authentication; Clerk owns identity and email verification.
+- Clerk owns identity and email verification; the server refuses to save a participant without a verified `@nd.edu` email.
 
 ## Pointers
 

@@ -22,7 +22,7 @@ export function PilotShell({ children, compact = false }: { children: ReactNode;
     </header>
     <main>{children}</main>
     <footer className={`relative z-10 mx-auto flex max-w-[1180px] flex-col gap-3 border-t border-border/70 px-5 py-6 text-xs leading-relaxed text-muted-foreground md:flex-row md:items-start md:justify-between md:px-10 ${compact ? 'mt-12' : 'mt-24'}`}>
-      <p className="max-w-[570px]" data-testid="text-independent-disclaimer">Campus Cart is an independent research pilot for invited Notre Dame students and staff. It is not an official University of Notre Dame service or affiliated with the university.</p>
+      <p className="max-w-[570px]" data-testid="text-independent-disclaimer">Campus Cart is an independent research pilot for Notre Dame students and staff. It is not an official University of Notre Dame service or affiliated with the university.</p>
       <p>Research prototype · No purchases or charges in this session</p>
     </footer>
   </div>;

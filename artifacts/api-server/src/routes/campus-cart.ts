@@ -13,7 +13,7 @@ import {
 import { clarificationFor, suggestWithRules, type Suggestion } from "../lib/intake-rules";
 import { converseWithRules, mentionsNumber, nextNeed, questionFor, withCategory, type Draft, type Turn } from "../lib/conversation";
 import {
-  VerifyPilotInviteBody, SaveMyParticipantBody, CreateShoppingRequestBody,
+  SaveMyParticipantBody, CreateShoppingRequestBody,
   RecordFunnelEventBody, SubmitParticipantFeedbackBody, VerifyCardSetupBody, InterpretShoppingRequestBody, ConverseShoppingRequestBody,
 } from "@workspace/api-zod";
 
@@ -48,15 +48,6 @@ async function participant(req: Request) {
   if (!auth) return null;
   const [record] = await db.select().from(participantsTable).where(eq(participantsTable.clerkUserId, auth.userId));
   return record ?? null;
-}
-
-function hasPilotCookie(req: Request) {
-  return Boolean(process.env.SESSION_SECRET) && req.signedCookies?.campus_cart_access === "accepted";
-}
-
-function isPilotCodeAccepted(code: string) {
-  const codes = (process.env.CAMPUS_CART_INVITE_CODES ?? "").split(",").map((value) => value.trim()).filter(Boolean);
-  return codes.includes(code);
 }
 
 router.get("/campus-cart/config", (_req, res) => {
@@ -222,7 +213,7 @@ router.post("/campus-cart/requests/converse", async (req, res): Promise<void> =>
 // Spoken replies for the hands-free voice mode. Text in, MP3 out; nothing is stored.
 // The first request finds a voice model that works and remembers it, so later turns are fast.
 // If none work, that is remembered for a few minutes so the app can use the device voice at once.
-type VoicePlan = { source: "own" | "integration"; model: string; kind: "speech" | "chat" };
+type VoicePlan = { source: "own" | "integration"; model: string; kind: "speech" | "chat"; voice: string };
 let voicePlan: VoicePlan | null = null;
 let voiceDownUntil = 0;
 let voiceFailures: string[] = [];
@@ -236,38 +227,49 @@ const voiceClients = (): { source: "own" | "integration"; client: OpenAI }[] => 
   return clients;
 };
 
-// One fixed voice for every reply, so the assistant sounds like the same person all conversation.
-const ttsVoice = () => (process.env.AI_TTS_VOICE || "alloy") as "alloy";
+// The assistant always uses one voice. "marin" is the most natural OpenAI voice and is steerable with instructions
+// (gpt-4o-mini-tts only). Older models cannot play it, so they get the closest warm voice instead. A plan is chosen
+// once and then kept, so every reply in every conversation comes from the same model and voice.
+const voiceInstructions = "You are a warm, calm, friendly young woman helping a college student with an errand. Speak naturally and conversationally, at an easy, steady pace, with gentle expression. Never sound robotic or like a call center. Always use this same voice and tone.";
+const voiceFor = (model: string) => process.env.AI_TTS_VOICE || (model === "gpt-4o-mini-tts" ? "marin" : model === "tts-1" ? "nova" : "coral");
 // Repeated phrases (the budget and store questions never change) are served from memory, which removes the wait.
+// The cache is keyed by model and voice, so audio from a different voice is never mixed in.
 const speechCache = new Map<string, Buffer>();
+const cacheKey = (plan: VoicePlan, text: string) => `${plan.source}|${plan.model}|${plan.voice}|${text}`;
 const rememberSpeech = (key: string, mp3: Buffer) => {
   speechCache.set(key, mp3);
   if (speechCache.size > 150) speechCache.delete(speechCache.keys().next().value as string);
 };
 
 async function synthesize(plan: VoicePlan, text: string): Promise<Buffer> {
+  const key = cacheKey(plan, text);
+  const cached = speechCache.get(key);
+  if (cached) return cached;
   const entry = voiceClients().find((c) => c.source === plan.source);
   if (!entry) throw new Error("Voice client unavailable");
-  const voice = ttsVoice();
+  let mp3: Buffer;
   if (plan.kind === "speech") {
     const audio = await entry.client.audio.speech.create({
-      model: plan.model, voice, input: text, response_format: "mp3",
-      ...(plan.model === "gpt-4o-mini-tts" ? { instructions: "Warm, brisk and friendly, like a helpful campus assistant. Keep a natural pace." } : {}),
+      model: plan.model, voice: plan.voice as "alloy", input: text, response_format: "mp3",
+      ...(plan.model === "gpt-4o-mini-tts" ? { instructions: voiceInstructions } : {}),
     });
-    return Buffer.from(await audio.arrayBuffer());
+    mp3 = Buffer.from(await audio.arrayBuffer());
+  } else {
+    const completion = await entry.client.chat.completions.create({
+      model: plan.model,
+      modalities: ["text", "audio"],
+      audio: { voice: plan.voice, format: "mp3" },
+      messages: [
+        { role: "system", content: `${voiceInstructions} Read the user's message aloud exactly as written. Say nothing else.` },
+        { role: "user", content: text },
+      ],
+    } as never) as unknown as { choices: { message: { audio?: { data?: string } } }[] };
+    const data = completion.choices[0]?.message?.audio?.data;
+    if (!data) throw new Error("No audio returned");
+    mp3 = Buffer.from(data, "base64");
   }
-  const completion = await entry.client.chat.completions.create({
-    model: plan.model,
-    modalities: ["text", "audio"],
-    audio: { voice, format: "mp3" },
-    messages: [
-      { role: "system", content: "Read the user's message aloud exactly as written, in a warm, brisk, friendly voice. Say nothing else." },
-      { role: "user", content: text },
-    ],
-  } as never) as unknown as { choices: { message: { audio?: { data?: string } } }[] };
-  const data = completion.choices[0]?.message?.audio?.data;
-  if (!data) throw new Error("No audio returned");
-  return Buffer.from(data, "base64");
+  rememberSpeech(key, mp3);
+  return mp3;
 }
 
 router.post("/campus-cart/requests/speech", async (req, res): Promise<void> => {
@@ -277,33 +279,28 @@ router.post("/campus-cart/requests/speech", async (req, res): Promise<void> => {
   if (!text) { res.status(400).json({ error: "Nothing to say" }); return; }
   if (Date.now() < voiceDownUntil) { res.status(503).json({ error: "Spoken replies unavailable", detail: voiceFailures[0] ?? "no voice model available" }); return; }
   try {
-    const cached = speechCache.get(`${ttsVoice()}|${text}`);
-    if (cached) { res.type("audio/mpeg").send(cached); return; }
     if (voicePlan) {
       // Retry the same model once before searching for another, so a hiccup does not change the voice mid-conversation.
       for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          const mp3 = await synthesize(voicePlan, text);
-          rememberSpeech(`${ttsVoice()}|${text}`, mp3);
-          res.type("audio/mpeg").send(mp3); return;
-        } catch (error) { req.log.warn({ err: error, plan: voicePlan, attempt }, "Remembered voice model failed"); }
+        try { res.type("audio/mpeg").send(await synthesize(voicePlan, text)); return; }
+        catch (error) { req.log.warn({ err: error, plan: voicePlan, attempt }, "Chosen voice model failed"); }
       }
-      voicePlan = null;
+      // Keep the chosen voice and ask the client to stay quiet this turn rather than switch to a different voice.
+      res.status(503).json({ error: "Spoken reply unavailable", detail: "voice busy; try again" });
+      return;
     }
     const preferred = process.env.AI_TTS_MODEL || "gpt-4o-mini-tts";
     const candidates: VoicePlan[] = [];
     for (const { source } of voiceClients()) {
-      candidates.push(
-        { source, model: preferred, kind: "speech" }, { source, model: "tts-1", kind: "speech" },
-        { source, model: "gpt-audio-mini", kind: "chat" }, { source, model: "gpt-audio", kind: "chat" },
-      );
+      for (const [model, kind] of [[preferred, "speech"], ["tts-1", "speech"], ["gpt-audio-mini", "chat"], ["gpt-audio", "chat"]] as const) {
+        candidates.push({ source, model, kind, voice: voiceFor(model) });
+      }
     }
     voiceFailures = [];
     for (const plan of candidates) {
       try {
         const mp3 = await synthesize(plan, text);
         voicePlan = plan;
-        rememberSpeech(`${ttsVoice()}|${text}`, mp3);
         req.log.info({ plan }, "Voice model selected");
         res.type("audio/mpeg").send(mp3);
         return;
@@ -319,16 +316,6 @@ router.post("/campus-cart/requests/speech", async (req, res): Promise<void> => {
     req.log.error({ err: error }, "Speech synthesis failed");
     res.status(502).json({ error: "Could not create spoken reply" });
   }
-});
-
-router.post("/campus-cart/pilot/access", (req, res) => {
-  const parsed = VerifyPilotInviteBody.safeParse(req.body);
-  if (!process.env.SESSION_SECRET) { res.status(503).json({ error: "Pilot access unavailable" }); return; }
-  if (!parsed.success || !isPilotCodeAccepted(parsed.data.inviteCode)) {
-    res.status(400).json({ error: "Invite code not accepted" }); return;
-  }
-  res.cookie("campus_cart_access", "accepted", { signed: true, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 365 * 24 * 60 * 60 * 1000 });
-  res.json({ accepted: true });
 });
 
 router.get("/campus-cart/participants/me", async (req, res): Promise<void> => {
@@ -349,13 +336,6 @@ router.put("/campus-cart/participants/me", async (req, res): Promise<void> => {
   }
   if (!auth) {
     res.status(403).json({ error: "Verify an @nd.edu email in your account before continuing." }); return;
-  }
-  const inviteCode = parsed.data.inviteCode?.trim();
-  if (inviteCode && !isPilotCodeAccepted(inviteCode)) {
-    res.status(400).json({ error: "That invitation code was not accepted. Check your pilot invitation and try again." }); return;
-  }
-  if (!hasPilotCookie(req) && !(inviteCode && process.env.SESSION_SECRET)) {
-    res.status(403).json({ error: "Your pilot invitation is missing or expired. Enter your invitation code above, then select Continue." }); return;
   }
   const [record] = await db.insert(participantsTable).values({ clerkUserId: auth.userId, email: auth.email, role: parsed.data.role })
     .onConflictDoUpdate({ target: participantsTable.clerkUserId, set: { role: parsed.data.role, email: auth.email } }).returning();
