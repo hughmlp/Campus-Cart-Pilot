@@ -6,7 +6,7 @@ Submitted prototype: https://campus-cart-pilot.replit.app (sign-in steps are in 
 
 **Primary user.** Notre Dame students and staff who might one day ask a personal AI agent to buy things for them.
 
-**The need.** Personal agents such as Muse and Instinct are starting to make purchases on their own. The startup I am building with Jack O'Connell, Aimsigh, is building the observability layer for agentic commerce, and as founders we have no visibility into what people actually want these agents to buy, or from which retailers. Without that, we cannot decide which retailers to approach first.
+**The need.** Personal agents such as Muse and Instinct are starting to make purchases on their own. The startup I am building with Jack O'Connell, Aimsigh, is building the observability layer for agentic commerce, and as founders we have no visibility into what people actually want these agents to buy, or from which retailers. Without that, we cannot decide which retailers to approach first. We started with sports retailers because a few were interested, and we now think our ideal customer is a mid-market direct-to-consumer retailer that sees a lot of agent traffic. This experiment is meant to confirm or change that.
 
 **What Campus Cart is.** A research prototype, a demand experiment that runs before the purchasing agent exists. A participant says or types what they would want an agent to buy, and we record the item, category, store and maximum budget, and whether they would connect a card to let it happen. The benefit goes mainly to us as researchers (a ranked picture of requested items and merchants). The benefit to the participant today is a fast, hands-free way to state a request. Real purchasing benefit, such as saved time, is not delivered and is out of scope. No order is placed and no one is charged.
 
@@ -97,6 +97,7 @@ Full detail is in [revision.md](revision.md): the [test table and before-and-aft
 - Spoken replies sound robotic on the built-in device voice.
 - The user can still say "yes" without listening to the read-back, and odd or inappropriate requests are not flagged.
 - Access is limited to verified nd.edu addresses. With the invite code gone, anyone with an nd.edu account can join. Session length is set in the Clerk dashboard and was not changed.
+- There is no separate consent screen beyond signing in and the notice that nothing is ordered, and no retention policy.
 - Card setup does not work on a deployment without a Stripe test key.
 
 **Most valuable next step.** Run a small group of classmates through the app and learn what people are willing to ask an agent to buy and how far they go when it asks permission to pay, including whether they connect a card. That is the question Aimsigh needs answered, and it also tests the claim the project depends on, that conversation beats a form, with people other than me. Before that run, show the participant what the speech model heard so they can correct it, and retest the three fixes (lost item, store name, speech model) and the one-voice change.
