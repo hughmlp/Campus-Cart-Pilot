@@ -103,7 +103,7 @@ These changes were made after the checkpoint tests and demo video were recorded,
 
 ## Demo Video
 
-[Watch the demo on Google Drive](https://drive.google.com/file/d/1pcAK1I85Vy_KT-uC1hneM97KNGueZ71A/view?usp=sharing). Viewing access is shared with Emelia Hughes and Samuel Huang.
+[Watch the demo on Google Drive](https://drive.google.com/file/d/1NND66d4qzA7FTbHMnimZPQmHFj6eHEQP/view?usp=sharing). Viewing access is shared with Emelia Hughes and Samuel Huang.
 
 ## Secrets
 
